@@ -1,222 +1,116 @@
 <!DOCTYPE html>
-<html lang="pt-br">
+<html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <title>Jogo do Coragem</title>
-  <style>
-    body {
-      margin: 0;
-      padding: 0;
-      background-color: #000;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      height: 100vh;
-      font-family: Arial, sans-serif;
-    }
-
-    /* Container do Jogo */
-    #jogo-container {
-      position: relative;
-      width: 800px;
-      height: 600px;
-      background-color: #1a1a1a;
-      border: 3px solid #ffcc00;
-      box-shadow: 0px 0px 20px rgba(255, 204, 0, 0.4);
-      overflow: hidden;
-    }
-
-    canvas {
-      display: block;
-      background-color: #222;
-    }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MARVEL MINI TITANS</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-  <div id="jogo-container">
-    <canvas id="meuCanvas" width="800" height="600"></canvas>
+<div id="top-bar">
+  <div class="brand">MARVEL MINI TITANS</div>
+  <div class="hud-stats">
+    <span class="pill">🪙 <span id="coins-val">400</span></span>
+    <span class="pill">🏆 <span id="trophies-val">0</span></span>
+    <span class="pill">👥 Equipe: <span id="team-count">1</span>/3</span>
+  </div>
+  <div class="nav-btns">
+    <button class="nav-btn active" onclick="showScreen('map')">🗺️ Mapa</button>
+    <button class="nav-btn" onclick="showScreen('collection')">🧸 Coleção</button>
+    <button class="nav-btn" onclick="showScreen('boxes')">📦 Caixas</button>
+    <button class="nav-btn" onclick="showScreen('tournaments')">🏆 Torneios</button>
+    <button class="nav-btn" onclick="showScreen('missions')">📋 Missões</button>
+    <button class="nav-btn" id="comm-btn" onclick="openCommunicator()">📡 Comunicador <span class="badge" id="comm-badge">2</span></button>
+  </div>
+</div>
+
+<div id="main">
+  <!-- ESCOLHA INICIAL -->
+  <div id="starter-screen" class="screen">
+    <h1 style="font-size:38px;margin:0;color:var(--accent);text-shadow:0 3px 0 #b91c1c;">MARVEL MINI TITANS</h1>
+    <p style="color:#cbd5e1;margin-top:8px;">Escolha seu Vingador inicial para começar a coleção e explorar o universo Marvel!</p>
+    <div class="starter-grid" id="starter-grid"></div>
+    <p style="font-size:12px;color:var(--muted);margin-top:18px;">Thor e Hulk são desbloqueados mais tarde em caixas, missões e torneios.</p>
   </div>
 
-  <script>
-    const canvas = document.getElementById('meuCanvas');
-    const ctx = canvas.getContext('2d');
+  <!-- MAPA EXPLORÁVEL -->
+  <div id="map-screen" class="screen hidden">
+    <canvas id="map-canvas"></canvas>
+    <div id="location-banner">
+      <div id="loc-name" style="font-weight:900;font-size:18px;color:var(--accent);">Wakanda</div>
+      <div id="loc-desc" style="font-size:12px;color:#cbd5e1;">Use WASD ou clique no mapa para andar!</div>
+    </div>
+    <div id="location-actions"></div>
+    <div class="map-overlay">
+      <button class="loc-btn current" onclick="setLocation('wakanda')">Wakanda (Holograma)</button>
+      <button class="loc-btn" onclick="setLocation('guardians')">Nave dos Guardiões</button>
+      <button class="loc-btn" onclick="setLocation('xmansion')">Mansão dos X-Men</button>
+      <button class="loc-btn" onclick="setLocation('baxter')">Edifício Baxter</button>
+    </div>
+  </div>
 
-    // --- GERADOR DE COR RESERVA (Para garantir que NUNCA fique branco se a imagem falhar) ---
-    function criarFallbackImage(texto, corFundo, corTexto) {
-      const tempCanvas = document.createElement('canvas');
-      tempCanvas.width = 160;
-      tempCanvas.height = 160;
-      const tCtx = tempCanvas.getContext('2d');
-      tCtx.fillStyle = corFundo;
-      tCtx.fillRect(0, 0, 160, 160);
-      tCtx.fillStyle = corTexto;
-      tCtx.font = 'bold 20px Arial';
-      tCtx.textAlign = 'center';
-      tCtx.textBaseline = 'middle';
-      tCtx.fillText(texto, 80, 80);
-      const img = new Image();
-      img.src = tempCanvas.toDataURL();
-      return img;
-    }
+  <!-- BATALHA -->
+  <div id="battle-screen" class="screen hidden">
+    <div style="position:relative;flex:1;display:flex;">
+      <canvas id="battle-canvas"></canvas>
+      <div id="battle-log">Pronto para batalhar!</div>
+      <button id="combo-banner" class="hidden" onclick="triggerComboClick()">⚡ CLIQUE PARA COMBO (0/3)</button>
+    </div>
+    <div id="battle-hud">
+      <div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:4px;">BARRA DE CARREGAMENTO</div>
+        <div class="charge-wrap"><div class="charge-fill" id="charge-fill"></div></div>
+        <div id="active-status" style="font-size:11px;margin-top:5px;color:#fde047;"></div>
+      </div>
+      <div class="moves-row" id="moves-row"></div>
+      <div>
+        <div style="font-size:11px;color:var(--muted);text-align:right;margin-bottom:4px;">TROCAR PERSONAGEM</div>
+        <div class="swap-row" id="swap-row"></div>
+        <div style="display:flex;gap:6px;justify-content:flex-end;margin-top:6px;">
+          <button class="nav-btn" style="padding:4px 8px;font-size:11px;" onclick="playerEmote('dance')">💃 Dançar</button>
+          <button class="nav-btn" style="padding:4px 8px;font-size:11px;" onclick="playerEmote('taunt')">😜 Provocar</button>
+          <button class="nav-btn" style="padding:4px 8px;font-size:11px;background:#7f1d1d;" onclick="exitBattle()">Fugir</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
-    const fallbackCoragem = criarFallbackImage('CORAGEM', '#e91e63', '#ffffff');
-    const fallbackEustacio = criarFallbackImage('EUSTÁCIO', '#795548', '#ffffff');
+  <!-- COLEÇÃO -->
+  <div id="collection-screen" class="screen hidden">
+    <h2 style="margin-top:0;">🧸 Coleção de Bonecos & Equipe (1 a 3 heróis)</h2>
+    <p style="font-size:13px;color:var(--muted);">Clique em "Editar" para melhorar golpes (barra amarela), reordenar movimentos, equipar Chips e trocar Skins.</p>
+    <div class="grid" id="collection-grid"></div>
+  </div>
 
-    // --- CARREGAMENTO DAS FOTOS ---
-    let imgCoragem = new Image();
-    let carregouCoragem = false;
-    imgCoragem.onload = () => { carregouCoragem = true; };
-    imgCoragem.onerror = () => { console.warn("Imagem 'coragem.jpg' não encontrada. Usando ícone reserva."); };
-    imgCoragem.src = 'coragem.jpg';
+  <!-- CAIXAS -->
+  <div id="boxes-screen" class="screen hidden">
+    <h2 style="margin-top:0;">📦 Loja de Caixas Surpresa</h2>
+    <p style="font-size:13px;color:var(--muted);">1★ Branca (Comum) • 2★ Azul (Incomum) • 3★ Verde (Raro) • 4★ Roxa (Épico) • 5★ Dourada (Lendário)</p>
+    <div class="grid" id="boxes-grid"></div>
+  </div>
 
-    let imgEustacio = new Image();
-    let carregouEustacio = false;
-    imgEustacio.onload = () => { carregouEustacio = true; };
-    imgEustacio.onerror = () => { console.warn("Imagem 'eustacio.jpg' não encontrada. Usando ícone reserva."); };
-    imgEustacio.src = 'eustacio.jpg';
+  <!-- TORNEIOS -->
+  <div id="tournaments-screen" class="screen hidden">
+    <h2 style="margin-top:0;">🏆 Torneios de Batalha</h2>
+    <p style="font-size:13px;color:var(--muted);">Vença todas as rodadas para ganhar troféus permanentes e personagens exclusivos!</p>
+    <div class="grid" id="tournaments-grid"></div>
+  </div>
 
-    // --- VARIÁVEIS DE ESTADO DO JOGO ---
-    let vidaJogador = 100;
-    let vidaJogadorMaxima = 100;
-    let municao = 10;
-    let municaoMaxima = 10;
+  <!-- MISSÕES -->
+  <div id="missions-screen" class="screen hidden">
+    <h2 style="margin-top:0;">📋 Missões do Universo Marvel</h2>
+    <div class="grid" id="missions-grid"></div>
+  </div>
+</div>
 
-    // Tamanhos dos personagens no jogo (Coragem grande)
-    const TAMANHO_CORAGEM = { largura: 130, altura: 130 };
-    const TAMANHO_EUSTACIO = { largura: 160, altura: 160 }; // Maior por ser Boss
+<div id="modal-backdrop" class="hidden">
+  <div id="modal">
+    <button class="close-btn" onclick="closeModal()">✕</button>
+    <div id="modal-body"></div>
+  </div>
+</div>
 
-    // --- LISTAS E BOSS ---
-    let listaCoragens = [];
-    let bossEustacio = null;
-
-    // --- 1. LÓGICA DE SPAWN DO CORAGEM (AUMENTA QUANDO PERDE VIDA) ---
-    function tentarGerarCoragem() {
-      // Quanto menor a vida, mais Coragens aparecem vindo na tela
-      let taxaVidaPerdida = 1 - (vidaJogador / vidaJogadorMaxima);
-      let chanceSpawn = 0.3 + (taxaVidaPerdida * 0.5);
-
-      if (Math.random() < chanceSpawn) {
-        listaCoragens.push({
-          x: Math.random() * (canvas.width - TAMANHO_CORAGEM.largura),
-          y: -130, // Começa no topo vindo em direção à tela
-          largura: TAMANHO_CORAGEM.largura,
-          altura: TAMANHO_CORAGEM.altura,
-          velocidade: 1.8
-        });
-      }
-    }
-
-    setInterval(tentarGerarCoragem, 2000);
-
-    // --- 2. LÓGICA DO BOSS EUSTÁCIO (VEM DEVAGAR E COM MUITA RESISTÊNCIA) ---
-    function criarBossEustacio() {
-      bossEustacio = {
-        x: (canvas.width / 2) - (TAMANHO_EUSTACIO.largura / 2),
-        y: -160, // Começa acima da tela e vem vindo
-        largura: TAMANHO_EUSTACIO.largura,
-        altura: TAMANHO_EUSTACIO.altura,
-        velocidade: 0.5, // Vem bem devagar
-        vida: 500,       // Muita resistência de Boss
-        vidaMaxima: 500
-      };
-    }
-
-    // Boss Eustácio entra após 3 segundos
-    setTimeout(criarBossEustacio, 3000);
-
-    // --- 3. RECARGA DE MUNIÇÃO E VIDA ---
-    function recarregarETratarVida() {
-      municao = municaoMaxima;
-      
-      // Ao recarregar, recupera vida também
-      vidaJogador += 30;
-      if (vidaJogador > vidaJogadorMaxima) {
-        vidaJogador = vidaJogadorMaxima;
-      }
-    }
-
-    window.addEventListener('keydown', (e) => {
-      if (e.key === 'r' || e.key === 'R') {
-        recarregarETratarVida();
-      }
-    });
-
-    // --- INTERFACE DE VIDA E MUNIÇÃO ---
-    function desenharHUD() {
-      // Vida do Jogador
-      ctx.fillStyle = '#ff4444';
-      ctx.fillRect(15, 15, 200, 20);
-      ctx.fillStyle = '#00e676';
-      ctx.fillRect(15, 15, (200 * (vidaJogador / vidaJogadorMaxima)), 20);
-      ctx.strokeStyle = '#ffffff';
-      ctx.strokeRect(15, 15, 200, 20);
-
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 12px Arial';
-      ctx.fillText(`VIDA: ${vidaJogador}/${vidaJogadorMaxima}`, 20, 30);
-
-      // Munição e Instrução
-      ctx.fillStyle = '#ffcc00';
-      ctx.font = 'bold 14px Arial';
-      ctx.fillText(`MUNIÇÃO: ${municao}/${municaoMaxima}`, 15, 55);
-      ctx.fillStyle = '#aaa';
-      ctx.font = '12px Arial';
-      ctx.fillText(`Pressione [R] para recarregar munição & vida`, 15, 75);
-    }
-
-    // --- LOOP PRINCIPAL DO JOGO ---
-    function atualizar() {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      // --- MOVIMENTAR E DESENHAR OS CORAGENS QUE VÊM VINDO ---
-      for (let i = 0; i < listaCoragens.length; i++) {
-        let c = listaCoragens[i];
-        c.y += c.velocidade; // Avança para baixo
-
-        let imgDraw = carregouCoragem ? imgCoragem : fallbackCoragem;
-        ctx.drawImage(imgDraw, c.x, c.y, c.largura, c.altura);
-
-        if (c.y > canvas.height) {
-          listaCoragens.splice(i, 1);
-          i--;
-        }
-      }
-
-      // --- MOVIMENTAR E DESENHAR O BOSS EUSTÁCIO ---
-      if (bossEustacio) {
-        bossEustacio.y += bossEustacio.velocidade; // Vem vindo devagar
-
-        let imgBossDraw = carregouEustacio ? imgEustacio : fallbackEustacio;
-        ctx.drawImage(
-          imgBossDraw, 
-          bossEustacio.x, 
-          bossEustacio.y, 
-          bossEustacio.largura, 
-          bossEustacio.altura
-        );
-
-        // Barra de Vida Resistente do Boss (Acima dele)
-        ctx.fillStyle = '#ff0000';
-        ctx.fillRect(bossEustacio.x, bossEustacio.y - 15, bossEustacio.largura, 10);
-        
-        ctx.fillStyle = '#00ff00';
-        let larguraVidaBoss = (bossEustacio.largura * (bossEustacio.vida / bossEustacio.vidaMaxima));
-        ctx.fillRect(bossEustacio.x, bossEustacio.y - 15, larguraVidaBoss, 10);
-
-        ctx.strokeStyle = '#000000';
-        ctx.strokeRect(bossEustacio.x, bossEustacio.y - 15, bossEustacio.largura, 10);
-      }
-
-      // Desenha HUD na tela
-      desenharHUD();
-
-      requestAnimationFrame(atualizar);
-    }
-
-    // Inicia o jogo
-    atualizar();
-  </script>
-
+<script src="script.js"></script>
 </body>
 </html>
